@@ -20,6 +20,7 @@ import 'models/pago_model.dart';
 import 'models/stock_empresa_model.dart';
 import 'models/venta_accesorio_model.dart';
 import 'screens/android_screen.dart';
+import 'screens/cuotas_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/finanzas_screen.dart';
 import 'screens/gastos_screen.dart';
@@ -616,6 +617,7 @@ class HomeShell extends StatelessWidget {
     FinanzasScreen(),
     GastosScreen(),
     IngresosExtraScreen(),
+    CuotasScreen(),
     ReportesScreen(),
   ];
 
@@ -637,6 +639,7 @@ const List<({IconData icon, String label, Color color})> _drawerItems = [
   (icon: Icons.request_quote_rounded, label: 'Finanzas', color: Color(0xFF2F5AA8)), // Violeta/azul de banco
   (icon: Icons.receipt_long_rounded, label: 'Gastos', color: Color(0xFFD2691E)), // Naranja terracota
   (icon: Icons.handyman_rounded, label: 'Otros Ingresos', color: Color(0xFF34C759)), // Verde
+  (icon: Icons.calculate_rounded, label: 'Calculadora de Cuotas', color: Color(0xFFAF52DE)), // Violeta
   (icon: Icons.bar_chart_rounded, label: 'Balance & Reportes', color: Color(0xFF32ADE6)),
 ];
 

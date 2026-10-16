@@ -132,6 +132,19 @@ class AndroidModel {
     return g - (gananciaSocio ?? 0);
   }
 
+  /// Fracción (0 a 1) del equipo que le pertenece al dueño del negocio:
+  /// 1 si no es compartido, o `1 - porcentajeSocio/100` si lo es (50/50 → 0.5).
+  double get fraccionPropia {
+    if (!esCompartido || porcentajeSocio == null) return 1;
+    return (1 - porcentajeSocio! / 100).clamp(0.0, 1.0);
+  }
+
+  /// Costo del equipo que corresponde al dueño (USD).
+  double get costoPropio => costo * fraccionPropia;
+
+  /// Precio de venta que corresponde al dueño (USD). `null` si no hay precio.
+  double? get precioVentaPropio => precioVenta == null ? null : precioVenta! * fraccionPropia;
+
   /// Tiempo de garantía restante a partir de `fechaVenta` + `mesesGarantia`.
   ///
   /// Devuelve `null` si el equipo todavía no fue vendido (sin `fechaVenta`).

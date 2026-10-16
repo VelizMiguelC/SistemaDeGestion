@@ -485,7 +485,9 @@ class _AndroidCard extends StatelessWidget {
                               child: Text(
                                 'Compartido con ${equipo.nombreSocio ?? "socio"} · '
                                 '${porcentajePropio?.toStringAsFixed(0) ?? "-"}/'
-                                '${equipo.porcentajeSocio?.toStringAsFixed(0) ?? "-"}',
+                                '${equipo.porcentajeSocio?.toStringAsFixed(0) ?? "-"}\n'
+                                'Tu parte: costo ${_formatoUsd.format(equipo.costoPropio)}'
+                                '${equipo.precioVentaPropio != null ? ' · venta ${_formatoUsd.format(equipo.precioVentaPropio!)}' : ''}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onTertiaryContainer,
                                   fontWeight: FontWeight.w600,

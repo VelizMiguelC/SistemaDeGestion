@@ -19,7 +19,9 @@ import '../models/gasto_model.dart';
 import '../models/iphone_model.dart';
 import '../models/stock_empresa_model.dart';
 import '../services/dolar_blue_service.dart';
+import '../services/parte_propia.dart';
 import 'android_screen.dart';
+import 'cuotas_screen.dart';
 import 'finanzas_screen.dart';
 import 'gastos_screen.dart';
 import 'ingresos_extra_screen.dart';
@@ -27,6 +29,10 @@ import 'iphones_screen.dart';
 
 final _formatoUsd = NumberFormat.currency(locale: 'en_US', symbol: 'USD \$', decimalDigits: 0);
 final _formatoArs = NumberFormat.currency(locale: 'es_AR', symbol: 'AR\$', decimalDigits: 0);
+
+/// Unidades contando solo la parte propia: un equipo compartido 50/50 suma
+/// 0,5. Sin decimales cuando el número es entero.
+final _formatoUnidades = NumberFormat('#,##0.#', 'es_AR');
 
 /// Cotización de referencia usada solo si todavía no llegó ninguna
 /// respuesta del blue (por ejemplo, el instante en que se abre la app) o
@@ -43,6 +49,7 @@ const Color _colorFinanzas = Color(0xFF2F5AA8); // Violeta / azul de banco
 const Color _colorAccesorios = Color(0xFFFF9F0A); // Naranja cálido (accesorios)
 const Color _colorIngresoExtra = Color(0xFF34C759); // Verde (reparaciones/otros ingresos)
 const Color _colorUnidades = Color(0xFF00C7BE); // Teal
+const Color _colorCuotas = Color(0xFFAF52DE); // Violeta (calculadora de cuotas)
 
 /// Sombra suave y consistente para las tarjetas del dashboard.
 List<BoxShadow> _sombraTarjeta(Color color) => [
@@ -291,21 +298,31 @@ class _DashboardBody extends StatelessWidget {
     final iphonesDisponibles = iphones.where((e) => !e.vendido).toList();
     final androidsDisponibles = androids.where((e) => !e.vendido).toList();
 
-    final inversionTotalUsd = iphonesDisponibles.fold<double>(0, (s, e) => s + e.costo) +
-        androidsDisponibles.fold<double>(0, (s, e) => s + e.costo);
+    // Solo la parte propia: en un equipo compartido 50/50 cuenta el 50%.
+    final inversionTotalUsd = iphonesDisponibles.fold<double>(0, (s, e) => s + e.costoPropio) +
+        androidsDisponibles.fold<double>(0, (s, e) => s + e.costoPropio);
 
-    final unidadesDisponibles = iphonesDisponibles.length + androidsDisponibles.length;
+    final iphonesDisponiblesPropios =
+        iphonesDisponibles.fold<double>(0, (s, e) => s + e.fraccionPropia);
+    final androidsDisponiblesPropios =
+        androidsDisponibles.fold<double>(0, (s, e) => s + e.fraccionPropia);
+    final unidadesDisponibles = iphonesDisponiblesPropios + androidsDisponiblesPropios;
 
+    final fracciones = fraccionPropiaPorEquipo(iphones, androids);
     final totalPorCobrarArs = deudas
         .where((d) => d.tipo == TipoDeuda.deudor)
-        .fold<double>(0, (s, d) => s + d.saldoPendiente);
+        .fold<double>(0, (s, d) => s + saldoPendientePropio(d, fracciones));
 
     final ahora = DateTime.now();
     bool vendidoEsteMes(bool vendido, DateTime? fecha) =>
         vendido && fecha != null && fecha.year == ahora.year && fecha.month == ahora.month;
 
-    final ventasDelMes = iphones.where((e) => vendidoEsteMes(e.vendido, e.fechaVenta)).length +
-        androids.where((e) => vendidoEsteMes(e.vendido, e.fechaVenta)).length;
+    final ventasDelMes = iphones
+            .where((e) => vendidoEsteMes(e.vendido, e.fechaVenta))
+            .fold<double>(0, (s, e) => s + e.fraccionPropia) +
+        androids
+            .where((e) => vendidoEsteMes(e.vendido, e.fechaVenta))
+            .fold<double>(0, (s, e) => s + e.fraccionPropia);
 
     bool enGarantiaActiva(bool vendido, TiempoGarantiaRestante? g) =>
         vendido && g != null && !g.vencida;
@@ -411,6 +428,20 @@ class _DashboardBody extends StatelessWidget {
                     builder: (_) => const IngresoExtraFormSheet(),
                   ),
                 ),
+                _AccionRapidaCard(
+                  icon: Icons.calculate_rounded,
+                  color: _colorCuotas,
+                  label: 'Calcular Cuotas',
+                  // Igual que "Registrar Pago": se abre la pantalla completa
+                  // (con su propia AppBar/Drawer) como modal en vez de un
+                  // push, para volver limpiamente al Dashboard.
+                  onTap: () => showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (_) => const CuotasScreen(),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -445,14 +476,14 @@ class _DashboardBody extends StatelessWidget {
                   icon: Icons.widgets_outlined,
                   color: _colorUnidades,
                   titulo: 'Unidades disponibles',
-                  valorPrincipal: '$unidadesDisponibles',
+                  valorPrincipal: _formatoUnidades.format(unidadesDisponibles),
                   valorSecundario: 'iPhones + Android',
                 ),
                 _MetricCard(
                   icon: Icons.sell_outlined,
                   color: _colorAndroid,
                   titulo: 'Ventas de este mes',
-                  valorPrincipal: '$ventasDelMes',
+                  valorPrincipal: _formatoUnidades.format(ventasDelMes),
                   valorSecundario: 'iPhones + Android',
                 ),
                 _MetricCard(
@@ -477,9 +508,9 @@ class _DashboardBody extends StatelessWidget {
             _SeccionTitulo('Distribución de stock disponible'),
             const SizedBox(height: 10),
             _DistribucionStockCard(
-              iphones: iphonesDisponibles.length,
-              androids: androidsDisponibles.length,
-              accesorios: accesoriosUnidades,
+              iphones: iphonesDisponiblesPropios,
+              androids: androidsDisponiblesPropios,
+              accesorios: accesoriosUnidades.toDouble(),
             ),
             const SizedBox(height: 24),
             _SeccionTitulo('Resumen de inventario'),
@@ -495,13 +526,13 @@ class _DashboardBody extends StatelessWidget {
                 _StatTile(
                   icon: Icons.check_circle_outline,
                   color: Colors.green,
-                  valor: '$unidadesDisponibles',
+                  valor: _formatoUnidades.format(unidadesDisponibles),
                   label: 'Disponibles',
                 ),
                 _StatTile(
                   icon: Icons.sell_outlined,
                   color: Colors.blueGrey,
-                  valor: '$ventasDelMes',
+                  valor: _formatoUnidades.format(ventasDelMes),
                   label: 'Vendidos\neste mes',
                 ),
                 _StatTile(
@@ -600,9 +631,9 @@ class _TasaCambioInfo extends StatelessWidget {
 /// -----------------------------------------------------------------------
 
 class _DistribucionStockCard extends StatelessWidget {
-  final int iphones;
-  final int androids;
-  final int accesorios;
+  final double iphones;
+  final double androids;
+  final double accesorios;
 
   const _DistribucionStockCard({
     required this.iphones,
@@ -688,7 +719,7 @@ class _DistribucionStockCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '$total',
+                            _formatoUnidades.format(total),
                             style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800),
                           ),
                           Text(
@@ -741,8 +772,8 @@ class _DistribucionStockCard extends StatelessWidget {
 class _LeyendaStock extends StatelessWidget {
   final Color color;
   final String label;
-  final int valor;
-  final int total;
+  final double valor;
+  final double total;
 
   const _LeyendaStock({
     required this.color,
@@ -769,7 +800,7 @@ class _LeyendaStock extends StatelessWidget {
           ),
         ),
         Text(
-          '$valor · $porcentaje%',
+          '${_formatoUnidades.format(valor)} · $porcentaje%',
           style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w700,

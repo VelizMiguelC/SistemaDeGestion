@@ -488,7 +488,9 @@ class _IPhoneCard extends StatelessWidget {
                               child: Text(
                                 'Compartido con ${iphone.nombreSocio ?? "socio"} · '
                                 '${porcentajePropio?.toStringAsFixed(0) ?? "-"}/'
-                                '${iphone.porcentajeSocio?.toStringAsFixed(0) ?? "-"}',
+                                '${iphone.porcentajeSocio?.toStringAsFixed(0) ?? "-"}\n'
+                                'Tu parte: costo ${_formatoUsd.format(iphone.costoPropio)}'
+                                '${iphone.precioVentaPropio != null ? ' · venta ${_formatoUsd.format(iphone.precioVentaPropio!)}' : ''}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onTertiaryContainer,
                                   fontWeight: FontWeight.w600,

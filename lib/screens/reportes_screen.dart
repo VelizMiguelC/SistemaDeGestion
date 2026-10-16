@@ -25,6 +25,9 @@ import '../services/reportes_calculator.dart';
 
 final _formatoUsd = NumberFormat.currency(locale: 'en_US', symbol: 'USD \$', decimalDigits: 0);
 
+/// Cantidad de equipos contando solo la parte propia (compartido 50/50 → 0,5).
+final _formatoUnidades = NumberFormat('#,##0.#', 'es_AR');
+
 /// Cotización de referencia usada solo si todavía no llegó ninguna
 /// respuesta del blue, o si la consulta a la API falla -necesaria para
 /// poder sumar los gastos operativos (que pueden cargarse en ARS o en USD)
@@ -290,18 +293,20 @@ class _ReportesScreenState extends State<ReportesScreen> {
                           gananciaAccesoriosUsd +
                           ingresosExtraUsd -
                           gastosOperativosUsd;
+                      // Conteos con solo la parte propia (compartido 50/50 → 0,5).
                       final equiposVendidosPeriodo =
-                          iphonesVendidosPeriodo.length + androidsVendidosPeriodo.length;
+                          iphonesVendidosPeriodo.fold<double>(0, (s, e) => s + e.fraccionPropia) +
+                              androidsVendidosPeriodo.fold<double>(0, (s, e) => s + e.fraccionPropia);
                       final idsFinanciadosPeriodo = <String>{
                         for (final d in todasDeudas)
                           if (d.idEquipoVinculado != null) d.idEquipoVinculado!,
                       };
                       final equiposContadoPeriodo = iphonesVendidosPeriodo
                               .where((e) => !idsFinanciadosPeriodo.contains(e.id))
-                              .length +
+                              .fold<double>(0, (s, e) => s + e.fraccionPropia) +
                           androidsVendidosPeriodo
                               .where((e) => !idsFinanciadosPeriodo.contains(e.id))
-                              .length;
+                              .fold<double>(0, (s, e) => s + e.fraccionPropia);
 
                       // Desglose de gastos por categoría (en USD equivalente).
                       final Map<CategoriaGasto, double> porCategoria = {};
@@ -392,7 +397,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
                             costo: ingresosCostoMes.costo + costoAccesoriosMesUsd,
                             gastosUsd: gastosMesUsd,
                             ingresosExtraUsd: ingresosExtraMesUsd,
-                            equiposVendidos: iphonesMes.length + androidsMes.length,
+                            equiposVendidos: iphonesMes.fold<double>(0, (s, e) => s + e.fraccionPropia) +
+                                androidsMes.fold<double>(0, (s, e) => s + e.fraccionPropia),
                             gananciaOperativaUsd: ingresosCostoSuavizadoMes.ingresos -
                                 ingresosCostoSuavizadoMes.costo +
                                 ingresosAccesoriosMesUsd -
@@ -433,7 +439,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              '$equiposVendidosPeriodo equipos vendidos (iPhones + Android)',
+                              '${_formatoUnidades.format(equiposVendidosPeriodo)} equipos vendidos (iPhones + Android)',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -507,7 +513,8 @@ class _ReportesScreenState extends State<ReportesScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '$equiposContadoPeriodo equipos de contado (de $equiposVendidosPeriodo vendidos en total)',
+                              '${_formatoUnidades.format(equiposContadoPeriodo)} equipos de contado '
+                              '(de ${_formatoUnidades.format(equiposVendidosPeriodo)} vendidos en total)',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -628,7 +635,7 @@ class _ResumenMes {
   final double costo;
   final double gastosUsd;
   final double ingresosExtraUsd;
-  final int equiposVendidos;
+  final double equiposVendidos;
 
   /// Ganancia "operativa" del mes (ver `calcularIngresosCostoSuavizado`):
   /// a diferencia de [gananciaNeta], el costo de una venta financiada
@@ -1221,7 +1228,7 @@ class _TablaMensual extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    '${r.equiposVendidos} ${r.equiposVendidos == 1 ? "equipo" : "equipos"}',
+                    '${_formatoUnidades.format(r.equiposVendidos)} ${r.equiposVendidos == 1 ? "equipo" : "equipos"}',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),

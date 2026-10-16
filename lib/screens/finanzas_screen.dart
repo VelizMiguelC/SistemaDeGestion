@@ -19,6 +19,7 @@ import '../models/deuda_model.dart';
 import '../models/iphone_model.dart';
 import '../models/pago_model.dart';
 import '../services/deuda_import_service.dart';
+import '../services/parte_propia.dart';
 import '../widgets/cotizacion_blue_field.dart';
 
 final _formatoMoneda = NumberFormat.currency(locale: 'es_AR', symbol: '\$', decimalDigits: 0);
@@ -197,6 +198,11 @@ class FinanzasScreen extends StatefulWidget {
 class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStateMixin {
   late final TabController _tabController;
   late final TabController _estadoTabController;
+
+  // Para saber qué parte de cada cuenta es propia cuando el equipo vendido
+  // en cuotas es compartido con un socio (ver parte_propia.dart).
+  late final Stream<List<IPhoneModel>> _iphonesStream = context.read<IPhoneStockProvider>().stream;
+  late final Stream<List<AndroidModel>> _androidsStream = context.read<AndroidProvider>().stream;
 
   @override
   void initState() {
@@ -378,7 +384,11 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
             for (final c in clientesSnap.data ?? const <ClienteModel>[]) c.id: c,
           };
 
-          return StreamBuilder<List<DeudaModel>>(
+          return StreamBuilder<List<IPhoneModel>>(
+            stream: _iphonesStream,
+            builder: (context, iphonesSnap) => StreamBuilder<List<AndroidModel>>(
+            stream: _androidsStream,
+            builder: (context, androidsSnap) => StreamBuilder<List<DeudaModel>>(
             stream: deudaProvider.stream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -388,13 +398,19 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
                 return const Center(child: CircularProgressIndicator());
               }
 
+              final fracciones = fraccionPropiaPorEquipo(
+                iphonesSnap.data ?? const [],
+                androidsSnap.data ?? const [],
+              );
               final todas = snapshot.data!;
+              // Totales con solo la parte propia: en una cuenta por un equipo
+              // compartido 50/50 cuenta la mitad del saldo.
               final totalPorCobrar = todas
                   .where((d) => d.tipo == TipoDeuda.deudor)
-                  .fold<double>(0, (acumulado, d) => acumulado + d.saldoPendiente);
+                  .fold<double>(0, (acumulado, d) => acumulado + saldoPendientePropio(d, fracciones));
               final totalPorPagar = todas
                   .where((d) => d.tipo == TipoDeuda.acreedor)
-                  .fold<double>(0, (acumulado, d) => acumulado + d.saldoPendiente);
+                  .fold<double>(0, (acumulado, d) => acumulado + saldoPendientePropio(d, fracciones));
 
               final delTipo = todas.where((d) => d.tipo == _tipoActual).toList();
               final pendientes = delTipo.where((d) => !d.pagada).toList()
@@ -407,7 +423,7 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
                 });
               final totalPendientes = pendientes.fold<double>(
                 0,
-                (acumulado, d) => acumulado + d.saldoPendiente,
+                (acumulado, d) => acumulado + saldoPendientePropio(d, fracciones),
               );
 
               return Column(
@@ -435,6 +451,7 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
                         _ListaCuentas(
                           deudas: pendientes,
                           clientesPorId: clientesPorId,
+                          fracciones: fracciones,
                           totalAlPie: totalPendientes,
                           mensajeVacio: 'No hay cuentas pendientes',
                           onEditar: _abrirFormularioEditarCuenta,
@@ -444,6 +461,7 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
                         _ListaCuentas(
                           deudas: pagadas,
                           clientesPorId: clientesPorId,
+                          fracciones: fracciones,
                           totalAlPie: null,
                           mensajeVacio: 'Todavía no hay cuentas saldadas',
                           onEditar: _abrirFormularioEditarCuenta,
@@ -456,6 +474,8 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
                 ],
               );
             },
+          ),
+          ),
           );
         },
       ),
@@ -473,6 +493,7 @@ class _FinanzasScreenState extends State<FinanzasScreen> with TickerProviderStat
 class _ListaCuentas extends StatelessWidget {
   final List<DeudaModel> deudas;
   final Map<String, ClienteModel> clientesPorId;
+  final Map<String, double> fracciones;
   final double? totalAlPie;
   final String mensajeVacio;
   final void Function(DeudaModel deuda) onEditar;
@@ -483,6 +504,7 @@ class _ListaCuentas extends StatelessWidget {
   const _ListaCuentas({
     required this.deudas,
     required this.clientesPorId,
+    required this.fracciones,
     required this.totalAlPie,
     required this.mensajeVacio,
     required this.onEditar,
@@ -509,6 +531,7 @@ class _ListaCuentas extends StatelessWidget {
               return _DeudaCard(
                 deuda: deuda,
                 cliente: cliente,
+                fraccionPropia: fraccionPropiaDeDeuda(deuda, fracciones),
                 onEditar: () => onEditar(deuda),
                 onEliminar: () => onEliminar(deuda, cliente),
                 onMarcarPagado:
@@ -542,7 +565,7 @@ class _TotalFooter extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('Total pendiente', style: theme.textTheme.titleSmall),
+          Text('Total pendiente (tu parte)', style: theme.textTheme.titleSmall),
           Text(
             _formatoMoneda.format(total),
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -657,6 +680,11 @@ class _DeudaCard extends StatelessWidget {
   final VoidCallback onEditar;
   final VoidCallback onEliminar;
 
+  /// Parte de la cuenta que es propia (menor a 1 si el equipo vendido es
+  /// compartido con un socio). El saldo grande sigue siendo el total que
+  /// debe el cliente; la parte propia se muestra aparte.
+  final double fraccionPropia;
+
   /// No nulo solo en la pestaña "Pendientes": marca la cuenta como pagada.
   final VoidCallback? onMarcarPagado;
 
@@ -667,6 +695,7 @@ class _DeudaCard extends StatelessWidget {
   const _DeudaCard({
     required this.deuda,
     required this.cliente,
+    this.fraccionPropia = 1,
     required this.onEditar,
     required this.onEliminar,
     this.onMarcarPagado,
@@ -767,6 +796,15 @@ class _DeudaCard extends StatelessWidget {
                       '${_formatoFecha.format(deuda.fechaEmision)}'
                       '${deuda.estaSaldada ? ' · Saldada' : ''}',
                     ),
+                    if (fraccionPropia < 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Equipo compartido · tu parte (${(fraccionPropia * 100).toStringAsFixed(0)}%): '
+                          '${_formatoMoneda.format(deuda.saldoPendiente * fraccionPropia)}',
+                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     if (telefono.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
