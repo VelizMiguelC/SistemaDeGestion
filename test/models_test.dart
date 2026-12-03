@@ -1,10 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inventario_app/models/android_model.dart';
 import 'package:inventario_app/models/deuda_model.dart';
 import 'package:inventario_app/models/iphone_model.dart';
 import 'package:inventario_app/models/pago_model.dart';
 
 void main() {
+  group('Detalles de un equipo', () {
+    test('se guardan y se leen, y editar otra cosa no los borra', () {
+      final iphone = IPhoneModel.fromMap({'modelo': 'iPhone 11', 'bateria': 0, 'detalles': 'Batería cambiada'}, 'i1');
+      expect(iphone.copyWith(vendido: true).toMap()['detalles'], 'Batería cambiada');
+      expect(iphone.toMap()['bateria'], 0);
+      final android = AndroidModel.fromMap({'modelo': 'A54', 'detalles': 'Marca en la tapa'}, 'a1');
+      expect(android.copyWith(vendido: true).toMap()['detalles'], 'Marca en la tapa');
+    });
+
+    test('los equipos cargados antes no tienen', () {
+      expect(IPhoneModel.fromMap({'modelo': 'iPhone 13'}, 'i2').detalles, '');
+      expect(AndroidModel.fromMap({'modelo': 'A54'}, 'a2').detalles, '');
+    });
+  });
+
   group('DeudaModel', () {
     DeudaModel deuda({
       double montoTotal = 100,

@@ -11,4 +11,7 @@
 /// editarlos aparte -no leen este archivo-.
 class AppConfig {
   static const nombreApp = 'iPhone Stock Manager';
+
+  /// ¿Un bot de WhatsApp les ofrece a los clientes los equipos cargados acá?
+  static const tieneBot = true;
 }

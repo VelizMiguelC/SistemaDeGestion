@@ -59,7 +59,9 @@ class IPhoneModel {
   final String modelo; // Ej: "iPhone 13 Pro"
   final String capacidad; // Ej: "128GB"
   final String color;
-  final int bateria; // Porcentaje de salud de batería (0-100)
+  /// Porcentaje de salud de batería (1-100). 0: el equipo no la muestra (pasa
+  /// con algunas baterías cambiadas).
+  final int bateria;
   final EstadoIPhone estado;
 
   /// Costo de adquisición, en dólares (USD). Obligatorio.
@@ -84,6 +86,10 @@ class IPhoneModel {
   /// puedan mostrar a un cliente.
   final List<String> fotos;
 
+  /// Lo que hay que aclararle al cliente de este equipo (una batería
+  /// cambiada, una marca). Lo lee el bot: no es para notas privadas.
+  final String detalles;
+
   const IPhoneModel({
     required this.id,
     required this.imei,
@@ -102,6 +108,7 @@ class IPhoneModel {
     this.fechaVenta,
     this.telefonoCliente,
     this.fotos = const [],
+    this.detalles = '',
   });
 
   /// Ganancia (precioVenta - costo), en USD. `null` si todavía no se definió
@@ -183,6 +190,7 @@ class IPhoneModel {
           : null,
       telefonoCliente: map['telefonoCliente'],
       fotos: (map['fotos'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      detalles: (map['detalles'] ?? '').toString(),
     );
   }
 
@@ -209,6 +217,7 @@ class IPhoneModel {
       'fechaVenta': fechaVenta != null ? Timestamp.fromDate(fechaVenta!) : null,
       'telefonoCliente': telefonoCliente,
       'fotos': fotos,
+      'detalles': detalles,
     };
   }
 
@@ -230,6 +239,7 @@ class IPhoneModel {
     DateTime? fechaVenta,
     String? telefonoCliente,
     List<String>? fotos,
+    String? detalles,
   }) {
     return IPhoneModel(
       id: id ?? this.id,
@@ -249,6 +259,7 @@ class IPhoneModel {
       fechaVenta: fechaVenta ?? this.fechaVenta,
       telefonoCliente: telefonoCliente ?? this.telefonoCliente,
       fotos: fotos ?? this.fotos,
+      detalles: detalles ?? this.detalles,
     );
   }
 }

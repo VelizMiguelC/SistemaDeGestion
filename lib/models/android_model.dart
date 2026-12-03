@@ -90,6 +90,10 @@ class AndroidModel {
   /// puedan mostrar a un cliente.
   final List<String> fotos;
 
+  /// Lo que hay que aclararle al cliente de este equipo (una batería
+  /// cambiada, una marca). Lo lee el bot: no es para notas privadas.
+  final String detalles;
+
   const AndroidModel({
     required this.id,
     required this.marca,
@@ -109,6 +113,7 @@ class AndroidModel {
     this.fechaVenta,
     this.telefonoCliente,
     this.fotos = const [],
+    this.detalles = '',
   });
 
   /// Ganancia (precioVenta - costo), en USD. `null` si todavía no se definió
@@ -191,6 +196,7 @@ class AndroidModel {
           : null,
       telefonoCliente: map['telefonoCliente'],
       fotos: (map['fotos'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      detalles: (map['detalles'] ?? '').toString(),
     );
   }
 
@@ -218,6 +224,7 @@ class AndroidModel {
       'fechaVenta': fechaVenta != null ? Timestamp.fromDate(fechaVenta!) : null,
       'telefonoCliente': telefonoCliente,
       'fotos': fotos,
+      'detalles': detalles,
     };
   }
 
@@ -240,6 +247,7 @@ class AndroidModel {
     DateTime? fechaVenta,
     String? telefonoCliente,
     List<String>? fotos,
+    String? detalles,
   }) {
     return AndroidModel(
       id: id ?? this.id,
@@ -260,6 +268,7 @@ class AndroidModel {
       fechaVenta: fechaVenta ?? this.fechaVenta,
       telefonoCliente: telefonoCliente ?? this.telefonoCliente,
       fotos: fotos ?? this.fotos,
+      detalles: detalles ?? this.detalles,
     );
   }
 }

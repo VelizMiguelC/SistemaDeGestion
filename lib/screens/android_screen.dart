@@ -7,6 +7,7 @@ import '../main.dart' show AndroidProvider, AppDrawer;
 import '../models/android_model.dart';
 import '../models/deuda_model.dart' show TipoDeuda;
 import '../widgets/cotizacion_blue_field.dart';
+import '../widgets/equipo_detalles.dart';
 import '../widgets/equipo_fotos_field.dart';
 import 'finanzas_screen.dart' show DeudaFormSheet;
 
@@ -467,6 +468,7 @@ class _AndroidCard extends StatelessWidget {
                           _GananciaBadgeAndroid(monto: gananciaNeta),
                       ],
                     ),
+                    EquipoDetallesTexto(equipo.detalles),
                     if (equipo.esCompartido) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -912,6 +914,7 @@ class AndroidFormSheetState extends State<AndroidFormSheet> {
       TextEditingController(text: widget.equipo?.almacenamiento ?? '');
   late final _ramCtrl = TextEditingController(text: widget.equipo?.ram ?? '');
   late final _colorCtrl = TextEditingController(text: widget.equipo?.color ?? '');
+  late final _detallesCtrl = TextEditingController(text: widget.equipo?.detalles ?? '');
   late final _costoCtrl =
       TextEditingController(text: widget.equipo?.costo.toStringAsFixed(0) ?? '');
   late final _precioVentaCtrl =
@@ -938,6 +941,7 @@ class AndroidFormSheetState extends State<AndroidFormSheet> {
     _almacenamientoCtrl.dispose();
     _ramCtrl.dispose();
     _colorCtrl.dispose();
+    _detallesCtrl.dispose();
     _costoCtrl.dispose();
     _precioVentaCtrl.dispose();
     _nombreSocioCtrl.dispose();
@@ -1023,6 +1027,7 @@ class AndroidFormSheetState extends State<AndroidFormSheet> {
       telefonoCliente: base?.telefonoCliente,
       mesesGarantia: _mesesGarantia,
       fotos: _fotos,
+      detalles: _detallesCtrl.text.trim(),
     );
 
     try {
@@ -1165,6 +1170,8 @@ class AndroidFormSheetState extends State<AndroidFormSheet> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                EquipoDetallesField(controller: _detallesCtrl),
                 const SizedBox(height: 16),
                 EquipoFotosField(
                   fotos: _fotos,

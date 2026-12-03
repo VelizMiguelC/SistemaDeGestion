@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../main.dart' show IPhoneStockProvider, AppDrawer;
 import '../models/deuda_model.dart' show TipoDeuda;
 import '../models/iphone_model.dart';
+import '../widgets/equipo_detalles.dart';
 import '../widgets/equipo_fotos_field.dart';
 import '../widgets/cotizacion_blue_field.dart';
 import 'finanzas_screen.dart' show DeudaFormSheet;
@@ -443,7 +444,7 @@ class _IPhoneCard extends StatelessWidget {
                       children: [
                         _EstadoBadge(vendido: iphone.vendido),
                         if (iphone.vendido && garantia != null) _GarantiaBadge(garantia: garantia),
-                        _InfoChip(icon: Icons.battery_std, label: '${iphone.bateria}%'),
+                        _InfoChip(icon: Icons.battery_std, label: iphone.bateria > 0 ? '${iphone.bateria}%' : 'No la muestra'),
                         _InfoChip(icon: Icons.sell_outlined, label: iphone.estado.label),
                       ],
                     ),
@@ -470,6 +471,7 @@ class _IPhoneCard extends StatelessWidget {
                           _GananciaBadge(monto: gananciaNeta),
                       ],
                     ),
+                    EquipoDetallesTexto(iphone.detalles),
                     if (iphone.esCompartido) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -886,8 +888,9 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
   late final _modeloCtrl = TextEditingController(text: widget.iphone?.modelo ?? '');
   late final _capacidadCtrl = TextEditingController(text: widget.iphone?.capacidad ?? '');
   late final _colorCtrl = TextEditingController(text: widget.iphone?.color ?? '');
-  late final _bateriaCtrl =
-      TextEditingController(text: (widget.iphone?.bateria ?? 100).toString());
+  late final _bateriaCtrl = TextEditingController(
+      text: widget.iphone?.bateria == 0 ? '' : (widget.iphone?.bateria ?? 100).toString());
+  late final _detallesCtrl = TextEditingController(text: widget.iphone?.detalles ?? '');
   late final _costoCtrl =
       TextEditingController(text: widget.iphone?.costo.toStringAsFixed(0) ?? '');
   late final _precioVentaCtrl =
@@ -916,6 +919,7 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
     _capacidadCtrl.dispose();
     _colorCtrl.dispose();
     _bateriaCtrl.dispose();
+    _detallesCtrl.dispose();
     _costoCtrl.dispose();
     _precioVentaCtrl.dispose();
     _nombreSocioCtrl.dispose();
@@ -988,7 +992,7 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
       modelo: _modeloCtrl.text.trim(),
       capacidad: _capacidadCtrl.text.trim(),
       color: _colorCtrl.text.trim(),
-      bateria: int.parse(_bateriaCtrl.text.trim()),
+      bateria: int.tryParse(_bateriaCtrl.text.trim()) ?? 0,
       estado: _estado,
       costo: double.parse(_costoCtrl.text.trim().replaceAll(',', '.')),
       precioVenta:
@@ -1004,6 +1008,7 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
       telefonoCliente: base?.telefonoCliente,
       mesesGarantia: _mesesGarantia,
       fotos: _fotos,
+      detalles: _detallesCtrl.text.trim(),
     );
 
     try {
@@ -1107,12 +1112,15 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: 'Batería (%)',
-                          helperText: _estado == EstadoIPhone.nuevo ? 'Nuevo = 100%' : null,
+                          helperText:
+                              _estado == EstadoIPhone.nuevo ? 'Nuevo = 100%' : 'Vacío si no la muestra',
                         ),
                         validator: (v) {
                           // Un equipo Nuevo siempre tiene 100% de batería: no
                           // se pide ni se valida este campo en ese caso.
                           if (_estado == EstadoIPhone.nuevo) return null;
+                          // Algunas baterías cambiadas no muestran el porcentaje.
+                          if (v == null || v.trim().isEmpty) return null;
                           return _validarEntero(v, min: 0, max: 100, campo: 'La batería');
                         },
                       ),
@@ -1138,6 +1146,8 @@ class IPhoneFormSheetState extends State<IPhoneFormSheet> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                EquipoDetallesField(controller: _detallesCtrl),
                 const SizedBox(height: 16),
                 EquipoFotosField(
                   fotos: _fotos,
