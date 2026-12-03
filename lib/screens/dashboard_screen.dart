@@ -12,7 +12,8 @@ import '../main.dart'
         DeudaProvider,
         GastoProvider,
         IPhoneStockProvider,
-        StockEmpresaProvider;
+        StockEmpresaProvider,
+        irASeccion;
 import '../models/android_model.dart';
 import '../models/deuda_model.dart';
 import '../models/gasto_model.dart';
@@ -26,6 +27,7 @@ import 'finanzas_screen.dart';
 import 'gastos_screen.dart';
 import 'ingresos_extra_screen.dart';
 import 'iphones_screen.dart';
+import 'notitas_screen.dart';
 
 final _formatoUsd = NumberFormat.currency(locale: 'en_US', symbol: 'USD \$', decimalDigits: 0);
 final _formatoArs = NumberFormat.currency(locale: 'es_AR', symbol: 'AR\$', decimalDigits: 0);
@@ -354,6 +356,8 @@ class _DashboardBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _Saludo(),
+            const SizedBox(height: 16),
+            const NotitasDashboardCard(),
             const SizedBox(height: 20),
             _SeccionTitulo('Acciones rápidas'),
             const SizedBox(height: 10),
@@ -394,15 +398,8 @@ class _DashboardBody extends StatelessWidget {
                   icon: Icons.payments_outlined,
                   color: _colorFinanzas,
                   label: 'Registrar Pago',
-                  // Se muestra como modal (hoja completa) en vez de un push
-                  // tradicional; conserva su propia AppBar/Drawer y se puede
-                  // cerrar con el botón de volver o deslizando hacia abajo.
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (_) => const FinanzasScreen(),
-                  ),
+                  // Lleva a la sección Finanzas, igual que el menú.
+                  onTap: () => irASeccion(context, FinanzasScreen),
                 ),
                 _AccionRapidaCard(
                   icon: Icons.receipt_long_rounded,
@@ -432,15 +429,7 @@ class _DashboardBody extends StatelessWidget {
                   icon: Icons.calculate_rounded,
                   color: _colorCuotas,
                   label: 'Calcular Cuotas',
-                  // Igual que "Registrar Pago": se abre la pantalla completa
-                  // (con su propia AppBar/Drawer) como modal en vez de un
-                  // push, para volver limpiamente al Dashboard.
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (_) => const CuotasScreen(),
-                  ),
+                  onTap: () => irASeccion(context, CuotasScreen),
                 ),
               ],
             ),

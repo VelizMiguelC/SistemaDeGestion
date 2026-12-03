@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Type;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +16,7 @@ import 'models/deuda_model.dart';
 import 'models/gasto_model.dart';
 import 'models/ingreso_extra_model.dart';
 import 'models/iphone_model.dart';
+import 'models/notita_model.dart';
 import 'models/pago_model.dart';
 import 'models/stock_empresa_model.dart';
 import 'models/venta_accesorio_model.dart';
@@ -26,13 +27,24 @@ import 'screens/finanzas_screen.dart';
 import 'screens/gastos_screen.dart';
 import 'screens/ingresos_extra_screen.dart';
 import 'screens/iphones_screen.dart';
+import 'screens/notitas_screen.dart';
 import 'screens/reportes_screen.dart';
 import 'screens/stock_empresa_screen.dart';
+import 'utils/stream_compartido.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // Caché local de Firestore (en la web, IndexedDB): al volver a abrir la
+  // app los datos aparecen al instante desde el dispositivo y después se
+  // actualizan solos con lo del servidor. Multi-pestaña para que abrir el
+  // sistema en dos pestañas no deje a una sin caché.
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    webPersistentTabManager: WebPersistentMultipleTabManager(),
   );
   runApp(const AppRoot());
 }
@@ -79,9 +91,9 @@ class NavigationProvider extends ChangeNotifier {
 class IPhoneStockProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('iphones');
 
-  Stream<List<IPhoneModel>> get stream => _col.snapshots().map(
+  late final Stream<List<IPhoneModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => IPhoneModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(IPhoneModel iphone) => _col.add(iphone.toMap());
 
@@ -95,9 +107,9 @@ class IPhoneStockProvider extends ChangeNotifier {
 class AndroidProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('androids');
 
-  Stream<List<AndroidModel>> get stream => _col.snapshots().map(
+  late final Stream<List<AndroidModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => AndroidModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(AndroidModel equipo) => _col.add(equipo.toMap());
 
@@ -111,9 +123,9 @@ class AndroidProvider extends ChangeNotifier {
 class StockEmpresaProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('stock_empresa');
 
-  Stream<List<StockEmpresaModel>> get stream => _col.snapshots().map(
+  late final Stream<List<StockEmpresaModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => StockEmpresaModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(StockEmpresaModel item) => _col.add(item.toMap());
 
@@ -131,9 +143,9 @@ class StockEmpresaProvider extends ChangeNotifier {
 class VentaAccesorioProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('ventas_accesorios');
 
-  Stream<List<VentaAccesorioModel>> get stream => _col.snapshots().map(
+  late final Stream<List<VentaAccesorioModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => VentaAccesorioModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(VentaAccesorioModel venta) => _col.add(venta.toMap());
 
@@ -147,9 +159,9 @@ class VentaAccesorioProvider extends ChangeNotifier {
 class ClienteProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('clientes');
 
-  Stream<List<ClienteModel>> get stream => _col.snapshots().map(
+  late final Stream<List<ClienteModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => ClienteModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   /// Crea un cliente nuevo y devuelve el ID de documento generado.
   Future<String> agregar(ClienteModel cliente) async {
@@ -170,9 +182,9 @@ class ClienteProvider extends ChangeNotifier {
 class PagoProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('pagos');
 
-  Stream<List<PagoModel>> get stream => _col.snapshots().map(
+  late final Stream<List<PagoModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => PagoModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   /// Trae los pagos de una cuenta una sola vez (no como stream). Se usa,
   /// por ejemplo, para armar el resumen que se manda por WhatsApp sin
@@ -209,9 +221,9 @@ class DeudaProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('deudas');
   final _pagosCol = FirebaseFirestore.instance.collection('pagos');
 
-  Stream<List<DeudaModel>> get stream => _col.snapshots().map(
+  late final Stream<List<DeudaModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => DeudaModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(DeudaModel deuda) => _col.add(deuda.toMap());
 
@@ -348,9 +360,9 @@ class DeudaProvider extends ChangeNotifier {
 class GastoProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('gastos');
 
-  Stream<List<GastoModel>> get stream => _col.snapshots().map(
+  late final Stream<List<GastoModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => GastoModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(GastoModel gasto) => _col.add(gasto.toMap());
 
@@ -365,14 +377,29 @@ class GastoProvider extends ChangeNotifier {
 class IngresoExtraProvider extends ChangeNotifier {
   final _col = FirebaseFirestore.instance.collection('ingresos_extra');
 
-  Stream<List<IngresoExtraModel>> get stream => _col.snapshots().map(
+  late final Stream<List<IngresoExtraModel>> stream = compartirStream(() => _col.snapshots().map(
         (snap) => snap.docs.map((d) => IngresoExtraModel.fromSnapshot(d)).toList(),
-      );
+      ));
 
   Future<void> agregar(IngresoExtraModel ingreso) => _col.add(ingreso.toMap());
 
   Future<void> actualizar(IngresoExtraModel ingreso) =>
       _col.doc(ingreso.id).update(ingreso.toMap());
+
+  Future<void> eliminar(String id) => _col.doc(id).delete();
+}
+
+/// Expone las notas del negocio (colección `notitas`).
+class NotitaProvider extends ChangeNotifier {
+  final _col = FirebaseFirestore.instance.collection('notitas');
+
+  late final Stream<List<NotitaModel>> stream = compartirStream(() => _col.snapshots().map(
+        (snap) => snap.docs.map((d) => NotitaModel.fromSnapshot(d)).toList(),
+      ));
+
+  Future<void> agregar(NotitaModel notita) => _col.add(notita.toMap());
+
+  Future<void> actualizar(NotitaModel notita) => _col.doc(notita.id).update(notita.toMap());
 
   Future<void> eliminar(String id) => _col.doc(id).delete();
 }
@@ -399,6 +426,7 @@ class AppRoot extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DeudaProvider()),
         ChangeNotifierProvider(create: (_) => GastoProvider()),
         ChangeNotifierProvider(create: (_) => IngresoExtraProvider()),
+        ChangeNotifierProvider(create: (_) => NotitaProvider()),
       ],
       child: MaterialApp(
         title: AppConfig.nombreApp,
@@ -611,6 +639,7 @@ class HomeShell extends StatelessWidget {
 
   static const _paginas = [
     DashboardScreen(),
+    NotitasScreen(),
     IPhonesScreen(),
     AndroidScreen(),
     StockEmpresaScreen(),
@@ -629,10 +658,20 @@ class HomeShell extends StatelessWidget {
   }
 }
 
+/// Cambia a la sección del menú que muestra [pantalla] (ej. `CuotasScreen`),
+/// igual que tocarla en el Drawer. Para accesos directos a otra sección:
+/// abrir una pantalla completa como modal la deja tapando todo aunque se
+/// elija otra sección desde su propio menú.
+void irASeccion(BuildContext context, Type pantalla) {
+  final index = HomeShell._paginas.indexWhere((p) => p.runtimeType == pantalla);
+  if (index != -1) context.read<NavigationProvider>().seleccionar(index);
+}
+
 /// Ítems del menú lateral: ícono, etiqueta y color de acento propio para
 /// que cada sección sea reconocible de un vistazo.
 const List<({IconData icon, String label, Color color})> _drawerItems = [
   (icon: Icons.dashboard_rounded, label: 'Dashboard', color: Color(0xFF5856D6)),
+  (icon: Icons.sticky_note_2_rounded, label: 'Notitas', color: Color(0xFFFFB800)), // Amarillo post-it
   (icon: Icons.phone_iphone_rounded, label: 'Stock de iPhones', color: Color(0xFF0A84FF)), // Azul iOS
   (icon: Icons.smartphone_rounded, label: 'Stock de Android', color: Color(0xFF12B886)), // Verde menta/esmeralda
   (icon: Icons.inventory_2_rounded, label: 'Stock de Empresa', color: Color(0xFFFF9500)),
